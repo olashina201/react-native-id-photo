@@ -13,13 +13,13 @@
     "mediapipe"
   ],
   "author": "SOQ",
-  "homepage": "https://github.com/olashina201/face-capture-demo#readme",
+  "homepage": "https://github.com/olashina201/react-native-id-photo#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/olashina201/face-capture-demo.git"
+    "url": "git+https://github.com/olashina201/react-native-id-photo.git"
   },
   "bugs": {
-    "url": "https://github.com/olashina201/face-capture-demo/issues"
+    "url": "https://github.com/olashina201/react-native-id-photo/issues"
   },
   "license": "MIT",
   "source": "./src/index.ts",
