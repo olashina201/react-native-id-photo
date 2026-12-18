@@ -1,6 +1,8 @@
 # react-native-id-photo
 
-Public npm package (not yet published): guided, automatic capture of clean
+Public npm package `react-native-id-photo`, 0.1.0 published 2026-12-18
+(npm user olashina, repo github.com/olashina201/react-native-id-photo).
+Publishing needs 2FA (`npm publish --otp=...`). Guided, automatic capture of clean
 ID-style photos, built for a registration portal. iOS, Android and web.
 Out of scope: liveness, anti-spoofing and face matching. README.md is the
 package's public documentation.
