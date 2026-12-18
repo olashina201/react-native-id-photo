@@ -12,6 +12,15 @@
     "vision-camera",
     "mediapipe"
   ],
+  "author": "SOQ",
+  "homepage": "https://github.com/olashina201/face-capture-demo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/olashina201/face-capture-demo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/olashina201/face-capture-demo/issues"
+  },
   "license": "MIT",
   "source": "./src/index.ts",
   "main": "./lib/module/index.js",

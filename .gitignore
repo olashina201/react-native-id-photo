@@ -7,3 +7,7 @@ src/vendor/
 example/ios/
 example/android/
 example/.expo/
+
+# Local tool caches and packed tarballs.
+.impeccable/
+*.tgz
