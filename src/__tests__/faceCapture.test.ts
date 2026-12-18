@@ -215,6 +215,43 @@ describe('background with a segmentation mask', () => {
   })
 })
 
+describe('background patches', () => {
+  const mask = segmentation(SEGMENT.clothes, { hair: true })
+  const withHair = (wall: (x: number, y: number) => Color) =>
+    portrait(
+      (x, y) => (isWideHair(x, y) ? [30, 25, 20] : wall(x, y)),
+      lightSkin,
+    )
+  // Deterministic camera-like noise, +-6 per channel.
+  const noisy = (x: number, y: number): Color => {
+    const n = ((x * 73856093) ^ (y * 19349663)) % 13
+    const d = (n < 0 ? n + 13 : n) - 6
+    return [225 + d, 225 + d, 220 + d]
+  }
+
+  it('flags one small object in a corner of an otherwise plain wall', () => {
+    // A dark 30x30 object (a TV, a frame) in the top-right corner only.
+    const corner = withHair((x, y) =>
+      x >= 205 && x < 235 && y >= 5 && y < 35 ? [25, 25, 30] : noisy(x, y),
+    )
+    const result = analyzeBackground(corner, box, DEFAULT_RULES, mask)
+    // On its own share of the whole wall it would pass.
+    expect(result.values.clutter).toBeLessThan(DEFAULT_RULES.maxBackgroundClutter)
+    expect(result.hint).toBe('busy-background')
+  })
+
+  it('passes a plain wall with camera noise and soft shading', () => {
+    // Gets 30 darker towards the bottom, like light falling off.
+    const shaded = withHair((x, y) => {
+      const [r, g, b] = noisy(x, y)
+      const fade = Math.round((y / H) * 30)
+      return [r - fade, g - fade, b - fade]
+    })
+    const result = analyzeBackground(shaded, box, DEFAULT_RULES, mask)
+    expect(result.hint).toBeUndefined()
+  })
+})
+
 describe('clothing', () => {
   const hint = (mask: Segmentation) =>
     analyzeClothing(mask, box, DEFAULT_RULES).hint

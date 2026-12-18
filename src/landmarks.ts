@@ -1,3 +1,4 @@
+import { expressionFromBlendshapes, mouthOpenness, MESH } from './expression'
 import type { FaceSample, Rect } from './types'
 
 /** Normalized (0 to 1) point, as MediaPipe's FaceLandmarker returns it. */
@@ -93,10 +94,23 @@ export function toFaceSample(
     const blink = blendshapes?.find((shape) => shape.categoryName === name)
     return blink == null ? undefined : 1 - blink.score
   }
+  // Landmarks are 0-1 on each axis; scale to pixels so distances compare.
+  const at = (index: number) => {
+    const point = landmarks[index]
+    return point == null
+      ? undefined
+      : { x: point.x * frame.width, y: point.y * frame.height }
+  }
+  const lips = [MESH.upperInnerLip, MESH.lowerInnerLip, MESH.leftCorner, MESH.rightCorner].map(at)
+  const [upper, lower, left, right] = lips
+  const mouthOpen =
+    upper && lower && left && right ? mouthOpenness(upper, lower, left, right) : undefined
   return {
     bounds: frameToView(landmarkBounds(landmarks, frame), frame, view, mirrored),
     ...angles,
     leftEyeOpen: openness('eyeBlinkLeft'),
     rightEyeOpen: openness('eyeBlinkRight'),
+    mouthOpen,
+    ...expressionFromBlendshapes(blendshapes),
   }
 }

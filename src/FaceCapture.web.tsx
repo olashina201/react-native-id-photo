@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import type { LayoutChangeEvent } from 'react-native'
 import { FaceLandmarker, FilesetResolver, ImageSegmenter } from './vendor/tasks-vision'
 import type { FaceLandmarkerResult } from './vendor/tasks-vision'
-import { landmarkBounds, toFaceSample } from './landmarks'
+import { toFaceSample } from './landmarks'
 import { DEFAULT_MESSAGES } from './messages'
 import { processPhoto } from './processPhoto.web'
 import type { FaceCaptureProps } from './props'
@@ -246,10 +246,20 @@ export function FaceCapture({
 
       const result = await processPhoto(
         frame,
-        (canvas) =>
-          landmarker
-            .detectForVideo(canvas, nextTimestamp())
-            .faceLandmarks.map((landmarks) => landmarkBounds(landmarks, canvas)),
+        (canvas) => {
+          const found = landmarker.detectForVideo(canvas, nextTimestamp())
+          // Same size and not mirrored: bounds stay in the canvas's pixels.
+          return found.faceLandmarks.map((landmarks, index) =>
+            toFaceSample(
+              landmarks,
+              found.facialTransformationMatrixes?.[index]?.data,
+              found.faceBlendshapes?.[index]?.categories,
+              canvas,
+              canvas,
+              false,
+            ),
+          )
+        },
         (canvas) => {
           const result = segmenter.segment(canvas)
           try {

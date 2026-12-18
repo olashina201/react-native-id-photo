@@ -15,6 +15,7 @@
     "react": "^19.3.0",
     "react-dom": "19.3.0",
     "react-native": "^0.88.2",
+    "react-native-fast-tflite": "^3.0.1",
     "react-native-nitro-image": "^0.15.2",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-vision-camera": "^5.2.5",

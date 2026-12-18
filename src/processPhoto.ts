@@ -1,9 +1,15 @@
 import type { Image } from 'react-native-nitro-image'
 import type { Photo } from 'react-native-vision-camera'
 import type { ImageFaceDetector } from 'react-native-vision-camera-face-detector'
-import { analyzeBackground, analyzeLighting, analyzeSharpness } from './analysis'
-import type { Pixels } from './analysis'
+import {
+  analyzeBackground,
+  analyzeClothing,
+  analyzeLighting,
+  analyzeSharpness,
+} from './analysis'
+import type { Pixels, Segmentation } from './analysis'
 import { clipRect, idCrop } from './crop'
+import { analyzeExpression, mouthOpennessFromContours } from './expression'
 import { check, summarize } from './rules'
 import type { CapturedPhoto, Check, Evaluation, FaceCaptureRules } from './types'
 
@@ -21,6 +27,8 @@ export interface ProcessedPhoto {
 export async function processPhoto(
   photo: Photo,
   detector: ImageFaceDetector,
+  expressionDetector: ImageFaceDetector,
+  segmentPerson: (pixels: Pixels) => Promise<Segmentation>,
   rules: FaceCaptureRules,
   aspectRatio: number,
 ): Promise<ProcessedPhoto> {
@@ -96,6 +104,19 @@ export async function processPhoto(
     )
 
     const checks: Check[] = [faceCheck]
+    if (rules.checkExpression) {
+      const [outlined] = expressionDetector.detectFaces(`file://${path}`)
+      checks.push(
+        analyzeExpression(
+          'photo-expression',
+          {
+            smile: outlined?.smilingProbability ?? face.smilingProbability,
+            mouthOpen: mouthOpennessFromContours(outlined?.contours),
+          },
+          rules,
+        ),
+      )
+    }
     if (rules.checkSharpness) {
       const box = clipRect(bounds, upright)
       const faceImage = track(
@@ -109,7 +130,7 @@ export async function processPhoto(
       const small = await shrink(faceImage, FACE_SIZE, FACE_SIZE)
       checks.push(analyzeSharpness(await pixelsOf(small), rules))
     }
-    if (rules.checkLighting || rules.checkBackground) {
+    if (rules.checkLighting || rules.checkBackground || rules.checkClothing) {
       const ratio = ANALYSIS_HEIGHT / crop.height
       const small = await shrink(cropped, crop.width * ratio, ANALYSIS_HEIGHT)
       const pixels = await pixelsOf(small)
@@ -119,11 +140,18 @@ export async function processPhoto(
         width: bounds.width * ratio,
         height: bounds.height * ratio,
       }
+      const segmentation =
+        rules.checkBackground || rules.checkClothing
+          ? await segmentPerson(pixels)
+          : undefined
       if (rules.checkLighting) {
         checks.push(analyzeLighting(pixels, faceInCrop, rules))
       }
       if (rules.checkBackground) {
-        checks.push(analyzeBackground(pixels, faceInCrop, rules))
+        checks.push(analyzeBackground(pixels, faceInCrop, rules, segmentation))
+      }
+      if (rules.checkClothing && segmentation != null) {
+        checks.push(analyzeClothing(segmentation, faceInCrop, rules))
       }
     }
 

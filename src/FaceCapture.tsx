@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ActivityIndicator,
   AppState,
   Linking,
   Pressable,
@@ -24,6 +25,8 @@ import {
 import type { Face } from 'react-native-vision-camera-face-detector'
 import { DEFAULT_MESSAGES } from './messages'
 import { processPhoto } from './processPhoto'
+import { DEFAULT_SEGMENTER_MODEL, loadSegmenter, segment } from './segmenter'
+import type { TensorflowModel } from 'react-native-fast-tflite'
 import type { FaceCaptureProps } from './props'
 import { DEFAULT_RULES, evaluateFaces, HoldTimer } from './rules'
 import type { CapturedPhoto, Check, Circle, HintCode } from './types'
@@ -34,6 +37,14 @@ export type { FaceCaptureProps }
 const DETECTOR_OPTIONS = {
   performanceMode: 'accurate',
   minFaceSize: 0.1,
+} as const
+// ML Kit only outlines lips when it looks for one face, so the photo is
+// checked twice: once for the face count, once for the expression.
+const EXPRESSION_OPTIONS = {
+  performanceMode: 'accurate',
+  minFaceSize: 0.1,
+  runContours: true,
+  runClassifications: true,
 } as const
 const REJECTED_MS = 2000
 const SCRIM = 2000
@@ -50,6 +61,7 @@ export function FaceCapture({
   allowOverrideAfter = 4,
   isActive = true,
   style,
+  segmenterModel = DEFAULT_SEGMENTER_MODEL,
 }: FaceCaptureProps): React.ReactElement {
   const { hasPermission, canRequestPermission, requestPermission } =
     useCameraPermission()
@@ -84,6 +96,38 @@ export function FaceCapture({
 
   const holdTimer = useMemo(() => new HoldTimer(holdMs), [holdMs])
   const imageDetector = useImageFaceDetector(DETECTOR_OPTIONS)
+  const expressionDetector = useImageFaceDetector(EXPRESSION_OPTIONS)
+
+  const onErrorRef = useRef(onError)
+  onErrorRef.current = onError
+
+  // The background and clothing checks need the segmentation model. Don't
+  // start capturing until it is loaded, or the photo couldn't be checked.
+  const needsSegmenter = rules.checkBackground || rules.checkClothing
+  const [segmenter, setSegmenter] = useState<TensorflowModel>()
+  const [segmenterFailed, setSegmenterFailed] = useState(false)
+  const [segmenterAttempt, setSegmenterAttempt] = useState(0)
+  const segmenterKey =
+    typeof segmenterModel === 'number' ? segmenterModel : segmenterModel.url
+  useEffect(() => {
+    if (!needsSegmenter) return
+    let cancelled = false
+    setSegmenterFailed(false)
+    loadSegmenter(segmenterModel)
+      .then((model) => {
+        if (!cancelled) setSegmenter(model)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setSegmenterFailed(true)
+        onErrorRef.current?.(error instanceof Error ? error : new Error(String(error)))
+      })
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsSegmenter, segmenterKey, segmenterAttempt])
+  const isModelReady = !needsSegmenter || segmenter != null
   const photoOutput = usePhotoOutput({
     targetResolution: CommonResolutions.FHD_4_3,
     containerFormat: 'jpeg',
@@ -124,7 +168,17 @@ export function FaceCapture({
         { flashMode: 'off', enableShutterSound: false },
         {},
       )
-      const result = await processPhoto(photo, imageDetector, rules, aspectRatio)
+      const result = await processPhoto(
+        photo,
+        imageDetector,
+        expressionDetector,
+        (pixels) => {
+          if (segmenter == null) throw new Error('Segmentation model is not loaded')
+          return segment(segmenter, pixels)
+        },
+        rules,
+        aspectRatio,
+      )
       if (!isMounted.current) return
 
       const checks = [...checksBefore, ...result.evaluation.checks]
@@ -161,6 +215,7 @@ export function FaceCapture({
   const handleFaces = (faces: Face[]) => {
     const camera = cameraRef.current
     if (phase.current !== 'live' || !isRunning || layout.width === 0) return
+    if (!isModelReady) return
     if (camera?.preview == null) return
 
     const samples = transformFacesToPreviewCoordinates(faces, camera).map(
@@ -171,6 +226,8 @@ export function FaceCapture({
         roll: face.rollAngle,
         leftEyeOpen: face.leftEyeOpenProbability,
         rightEyeOpen: face.rightEyeOpenProbability,
+        // The live camera finds every face, so no lip contours here.
+        smile: face.smilingProbability,
       }),
     )
     const evaluation = evaluateFaces(samples, circle, rules)
@@ -188,8 +245,6 @@ export function FaceCapture({
   // so build it once and reach the latest callbacks through refs.
   const handleFacesRef = useRef(handleFaces)
   handleFacesRef.current = handleFaces
-  const onErrorRef = useRef(onError)
-  onErrorRef.current = onError
   const faceOutput = useMemo(
     () =>
       createFaceDetectorOutput({
@@ -275,7 +330,26 @@ export function FaceCapture({
         resizeMode="cover"
         onError={handleCameraError}
       />
-      {layout.width > 0 && (
+      {needsSegmenter && segmenter == null && (
+        <View style={[StyleSheet.absoluteFill, styles.centered, styles.scrim]}>
+          {segmenterFailed ? (
+            <>
+              <Text style={styles.hint}>Couldn't load the photo checks</Text>
+              <Text style={styles.note}>Check your internet connection.</Text>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                onPress={() => setSegmenterAttempt((n) => n + 1)}
+              >
+                <Text style={styles.buttonText}>Try again</Text>
+              </Pressable>
+            </>
+          ) : (
+            <ActivityIndicator color="#FFF" size="large" />
+          )}
+        </View>
+      )}
+      {isModelReady && layout.width > 0 && (
         <>
           {/* A huge round border dims everything except the circle. */}
           <View
@@ -344,6 +418,13 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   centered: { alignItems: 'center', justifyContent: 'center', padding: 24 },
   footer: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  scrim: { backgroundColor: 'rgba(0,0,0,0.6)' },
+  note: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 15,
+    textAlign: 'center',
+    marginTop: 8,
+  },
   hint: {
     color: '#FFF',
     fontSize: 20,

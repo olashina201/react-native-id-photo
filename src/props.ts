@@ -28,4 +28,11 @@ export interface FaceCaptureProps {
    * CDNs; self-host them in production.
    */
   webAssets?: { wasmPath?: string; modelPath?: string; segmenterPath?: string }
+  /**
+   * iOS and Android: MediaPipe's selfie_multiclass_256x256.tflite, used by the
+   * background and clothing checks. `require('./selfie_multiclass_256x256.tflite')`
+   * to ship it in the app (add `tflite` to Metro's assetExts), or `{ url }`.
+   * Defaults to Google's copy, downloaded once per app launch (~16 MB).
+   */
+  segmenterModel?: number | { url: string }
 }

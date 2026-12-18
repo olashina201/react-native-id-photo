@@ -1,3 +1,4 @@
+import { analyzeExpression } from './expression'
 import type {
   Check,
   Circle,
@@ -16,6 +17,11 @@ export const DEFAULT_RULES: FaceCaptureRules = {
   maxRoll: 10,
   minEyeOpen: 0.6,
 
+  checkExpression: true,
+  maxMouthOpen: 0.12,
+  maxSmile: 0.7,
+  maxGrimace: 0.5,
+
   checkLighting: true,
   minFaceHighlight: 70,
   maxOverexposed: 0.1,
@@ -27,6 +33,8 @@ export const DEFAULT_RULES: FaceCaptureRules = {
   checkBackground: true,
   maxBackgroundClutter: 0.15,
   maxBackgroundEdges: 0.05,
+  maxPatchClutter: 0.2,
+  maxPatchEdges: 0.06,
   maxBackgroundSideDifference: 60,
   minBackgroundBrightness: 100,
 
@@ -115,6 +123,7 @@ export function evaluateFaces(
       { eyeOpen },
       eyeOpen < rules.minEyeOpen ? 'open-eyes' : undefined,
     ),
+    ...(rules.checkExpression ? [analyzeExpression('expression', face, rules)] : []),
   ])
 }
 

@@ -10,6 +10,8 @@ export const DEFAULT_MESSAGES: Messages = {
   'center-face': 'Centre your face in the circle',
   'look-straight': 'Look straight at the camera',
   'open-eyes': 'Open your eyes',
+  'close-mouth': 'Close your mouth',
+  'neutral-face': 'Keep a neutral face',
   'hold-still': 'Hold still…',
   checking: 'Checking your photo…',
   'too-dark': 'Too dark. Face a window or a light',

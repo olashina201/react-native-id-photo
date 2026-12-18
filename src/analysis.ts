@@ -74,7 +74,7 @@ const CHANNELS: Record<string, Channels> = {
   BGR: { r: 2, g: 1, b: 0, stride: 3 },
 }
 
-function channelsOf(pixels: Pixels): Channels {
+export function channelsOf(pixels: Pixels): Channels {
   const channels = CHANNELS[pixels.format]
   if (channels == null) {
     throw new Error(`Unsupported pixel format: ${pixels.format}`)
@@ -227,6 +227,9 @@ export function analyzeSharpness(
  * guesses: the area beside the head and above the shoulders. The guess can
  * include wide hair, hijabs and geles.
  */
+/** The background is judged in patches about 1/6 of the picture across. */
+const TILES_ACROSS = 6
+
 export function analyzeBackground(
   pixels: Pixels,
   face: Rect,
@@ -291,6 +294,14 @@ export function analyzeBackground(
     side.map((histogram) => percentile(histogram, counts[index]!, 0.5)),
   )
 
+  // Judge each patch of wall on its own too, so one object in a corner is
+  // caught even when the rest of the wall is plain.
+  const tileSize = Math.max(8, Math.round(Math.min(width, height) / TILES_ACROSS))
+  const tilesX = Math.ceil(width / tileSize)
+  const tileWall = new Uint32Array(tilesX * Math.ceil(height / tileSize))
+  const tileClutter = new Uint32Array(tileWall.length)
+  const tileEdges = new Uint32Array(tileWall.length)
+
   let clutter = 0
   let edges = 0
   for (let y = 1; y < bottom; y++) {
@@ -299,18 +310,38 @@ export function analyzeBackground(
       const median = medians[x < cx ? 0 : 1]!
       const i = y * width + x
       const p = i * stride
+      const tile = Math.floor(y / tileSize) * tilesX + Math.floor(x / tileSize)
+      tileWall[tile]!++
       const distance = Math.hypot(
         data[p + r]! - median[0]!,
         data[p + g]! - median[1]!,
         data[p + b]! - median[2]!,
       )
-      if (distance > 45) clutter++
+      if (distance > 45) {
+        clutter++
+        tileClutter[tile]!++
+      }
       const gradient = Math.hypot(
         luma[i + 1]! - luma[i - 1]!,
         luma[i + width]! - luma[i - width]!,
       )
-      if (gradient > 30) edges++
+      if (gradient > 30) {
+        edges++
+        tileEdges[tile]!++
+      }
     }
+  }
+
+  // Patches that are mostly person are skipped: their few wall pixels sit on
+  // the outline, where hair and mask edges look like clutter.
+  let patchClutter = 0
+  let patchEdges = 0
+  const minWall = tileSize * tileSize * 0.4
+  for (let t = 0; t < tileWall.length; t++) {
+    const n = tileWall[t]!
+    if (n < minWall) continue
+    patchClutter = Math.max(patchClutter, tileClutter[t]! / n)
+    patchEdges = Math.max(patchEdges, tileEdges[t]! / n)
   }
 
   const [a, z] = medians as [number[], number[]]
@@ -323,11 +354,21 @@ export function analyzeBackground(
   const isBusy =
     clutterShare > rules.maxBackgroundClutter ||
     edgeShare > rules.maxBackgroundEdges ||
+    patchClutter > rules.maxPatchClutter ||
+    patchEdges > rules.maxPatchEdges ||
     sideDifference > rules.maxBackgroundSideDifference
 
   return check(
     'background',
-    { clutter: clutterShare, edges: edgeShare, sideDifference, brightness, coverage },
+    {
+      clutter: clutterShare,
+      edges: edgeShare,
+      patchClutter,
+      patchEdges,
+      sideDifference,
+      brightness,
+      coverage,
+    },
     isBusy
       ? 'busy-background'
       : brightness < rules.minBackgroundBrightness

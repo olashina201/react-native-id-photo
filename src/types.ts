@@ -19,6 +19,12 @@ export interface FaceSample {
   roll: number
   leftEyeOpen?: number
   rightEyeOpen?: number
+  /** 0 to 1. ML Kit's smiling probability, or MediaPipe's mouthSmile. */
+  smile?: number
+  /** Gap between the inner lips divided by the mouth's width. 0 when closed. */
+  mouthOpen?: number
+  /** 0 to 1, web only: the stronger of tongue out and puffed cheeks. */
+  grimace?: number
 }
 
 export type CheckId =
@@ -28,8 +34,10 @@ export type CheckId =
   | 'distance'
   | 'straight'
   | 'eyes-open'
+  | 'expression'
   // on the captured photo
   | 'photo-face'
+  | 'photo-expression'
   | 'lighting'
   | 'sharpness'
   | 'background'
@@ -43,6 +51,8 @@ export type HintCode =
   | 'center-face'
   | 'look-straight'
   | 'open-eyes'
+  | 'close-mouth'
+  | 'neutral-face'
   | 'hold-still'
   | 'checking'
   | 'too-dark'
@@ -83,6 +93,15 @@ export interface FaceCaptureRules {
   /** 0 to 1. Set to 0 to skip the eye check. */
   minEyeOpen: number
 
+  /** Neutral expression: mouth closed, no broad smile, no faces pulled. */
+  checkExpression: boolean
+  /** Largest gap between the lips, as a share of the mouth's width. */
+  maxMouthOpen: number
+  /** 0 to 1. Largest smile score. */
+  maxSmile: number
+  /** 0 to 1. Largest tongue-out or puffed-cheek score (web only). */
+  maxGrimace: number
+
   checkLighting: boolean
   /** Brightness (0-255) that the brightest tenth of the face must reach. */
   minFaceHighlight: number
@@ -99,12 +118,16 @@ export interface FaceCaptureRules {
   maxBackgroundClutter: number
   /** Largest share of background pixels that sit on an edge. */
   maxBackgroundEdges: number
+  /** Like maxBackgroundClutter, but for the worst patch of wall (about 1/6 of the picture across). */
+  maxPatchClutter: number
+  /** Like maxBackgroundEdges, but for the worst patch of wall. */
+  maxPatchEdges: number
   /** Largest colour difference (0-441) between left and right background. */
   maxBackgroundSideDifference: number
   /** Darkest wall brightness (0-255) allowed. Clutter can't be seen on a dark wall. 0 turns this off. */
   minBackgroundBrightness: number
 
-  /** Needs a person segmentation mask: web only for now. */
+  /** Needs the person segmentation mask. */
   checkClothing: boolean
   /** Largest share of bare skin (vs clothes) on the shoulders and chest. */
   maxBareSkin: number

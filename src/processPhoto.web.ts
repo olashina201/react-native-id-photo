@@ -1,3 +1,4 @@
+import { analyzeExpression } from './expression'
 import {
   analyzeBackground,
   analyzeClothing,
@@ -7,7 +8,14 @@ import {
 import type { Pixels, Segmentation } from './analysis'
 import { clipRect, idCrop } from './crop'
 import { check, summarize } from './rules'
-import type { CapturedPhoto, Check, Evaluation, FaceCaptureRules, Rect } from './types'
+import type {
+  CapturedPhoto,
+  Check,
+  Evaluation,
+  FaceCaptureRules,
+  FaceSample,
+  Rect,
+} from './types'
 
 const WORKING_HEIGHT = 1600
 const ANALYSIS_HEIGHT = 320
@@ -20,7 +28,8 @@ export interface ProcessedPhoto {
 }
 
 /** Finds faces in a canvas. Bounds are in that canvas's pixels. */
-export type DetectFaces = (canvas: HTMLCanvasElement) => Rect[]
+/** Faces in `canvas`, with bounds in its pixels. */
+export type DetectFaces = (canvas: HTMLCanvasElement) => FaceSample[]
 
 /** Labels every pixel of a canvas (person, clothes, background...). */
 export type SegmentPerson = (canvas: HTMLCanvasElement) => Segmentation
@@ -130,7 +139,8 @@ export async function processPhoto(
         )
 
   const faces = detectFaces(upright)
-  const bounds = faces[0]
+  const face = faces[0]
+  const bounds = face?.bounds
   const faceCheck: Check = check(
     'photo-face',
     { count: faces.length },
@@ -144,6 +154,9 @@ export async function processPhoto(
   const cropped = draw(upright, crop, crop.width, crop.height)
 
   const checks: Check[] = [faceCheck]
+  if (rules.checkExpression) {
+    checks.push(analyzeExpression('photo-expression', face!, rules))
+  }
   if (rules.checkSharpness) {
     const box = clipRect(bounds, upright)
     const small = shrink(upright, box, FACE_SIZE, FACE_SIZE)
