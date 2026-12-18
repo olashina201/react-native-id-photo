@@ -190,6 +190,40 @@ npm run example web    # or: npm run example android / ios (physical phone)
 `example/` is a demo app that uses the library from `src/`. Its result screen
 shows every measured value, which is what you need for tuning.
 
+### Release
+
+Commit your changes first: `npm version` refuses to run with uncommitted work.
+
+```bash
+npm test && npm run typecheck
+npm version patch            # bumps package.json, commits, tags v0.1.1
+npm publish --otp=<code>     # prepare rebuilds lib/ and src/vendor/
+git push --follow-tags
+gh release create v0.1.1 --generate-notes   # optional GitHub release
+```
+
+Pick the bump by what changed. Before 1.0, a breaking change bumps the minor
+number, because apps on `^0.1.0` take 0.1.x updates automatically but not
+0.2.0.
+
+| Change | Command |
+|---|---|
+| Bug fix, or a new option that breaks nothing | `npm version patch` |
+| Breaking change: renamed prop, new default, removed export | `npm version minor` |
+| Stable and tested on real phones | `npm version major` |
+
+- A version number can never be reused, even after unpublishing. If a release
+  is broken, publish a fix and mark the bad one:
+  `npm deprecate react-native-id-photo@0.1.1 "Broken on Android, use 0.1.2"`.
+- To try a release before everyone gets it:
+  `npm version prerelease --preid=beta`, then
+  `npm publish --tag beta --otp=<code>`. Install it with
+  `npm install react-native-id-photo@beta`.
+- `npm pack --dry-run` lists exactly what will be uploaded.
+- To upgrade MediaPipe, change the exact `@mediapipe/tasks-vision` version in
+  `package.json` and `MEDIAPIPE_VERSION` in `src/FaceCapture.web.tsx`
+  together. The build stops if they don't match.
+
 ## License
 
 MIT. Includes a patched copy of
