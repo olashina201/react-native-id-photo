@@ -1,0 +1,6 @@
+export { FaceCapture } from './FaceCapture'
+export type { FaceCaptureProps } from './props'
+export { DEFAULT_RULES, evaluateFaces, HoldTimer } from './rules'
+export { DEFAULT_MESSAGES } from './messages'
+export type { Messages } from './messages'
+export type * from './types'

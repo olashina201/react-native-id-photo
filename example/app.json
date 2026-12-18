@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "ID Photo Example",
+    "slug": "react-native-id-photo-example",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "com.example.facecapture"
+    },
+    "android": {
+      "package": "com.example.facecapture"
+    },
+    "plugins": [
+      [
+        "../app.plugin.js",
+        {
+          "cameraPermission": "We use the camera to take your registration photo."
+        }
+      ]
+    ],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

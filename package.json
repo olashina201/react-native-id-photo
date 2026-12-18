@@ -1,0 +1,86 @@
+{
+  "name": "react-native-id-photo",
+  "version": "0.1.0",
+  "description": "Guided, automatic capture of ID-style photos for Expo and React Native, on iOS, Android and the web.",
+  "keywords": [
+    "react-native",
+    "expo",
+    "id-photo",
+    "passport-photo",
+    "face-detection",
+    "camera",
+    "vision-camera",
+    "mediapipe"
+  ],
+  "license": "MIT",
+  "source": "./src/index.ts",
+  "main": "./lib/module/index.js",
+  "types": "./lib/typescript/src/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./lib/typescript/src/index.d.ts",
+      "default": "./lib/module/index.js"
+    },
+    "./app.plugin.js": "./app.plugin.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib",
+    "plugin",
+    "app.plugin.js",
+    "!**/__tests__",
+    "!**/.*"
+  ],
+  "sideEffects": false,
+  "workspaces": [
+    "example"
+  ],
+  "scripts": {
+    "prepare": "node scripts/vendor-mediapipe.mjs && bob build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p example",
+    "example": "npm --workspace react-native-id-photo-example run"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*",
+    "react-native-nitro-image": "^0.15.2",
+    "react-native-nitro-modules": "^0.37.2",
+    "react-native-vision-camera": "^5.2.5",
+    "react-native-vision-camera-face-detector": "^2.1.0"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@types/react": "~19.3.0",
+    "expo": "~58.1.4",
+    "react": "^19.3.0",
+    "react-native": "^0.88.2",
+    "react-native-builder-bob": "0.44.1",
+    "react-native-nitro-image": "^0.15.2",
+    "react-native-nitro-modules": "^0.37.2",
+    "react-native-vision-camera": "^5.2.5",
+    "react-native-vision-camera-face-detector": "^2.1.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "lib",
+    "targets": [
+      [
+        "module",
+        {
+          "esm": true
+        }
+      ],
+      [
+        "typescript",
+        {
+          "project": "tsconfig.build.json"
+        }
+      ]
+    ]
+  }
+}
